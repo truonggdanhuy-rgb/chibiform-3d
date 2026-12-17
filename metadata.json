@@ -1,0 +1,6 @@
+{
+  "name": "ChibiForm 3D",
+  "description": "Trò chơi 3D dựng form nhân vật chibi chuẩn tỷ lệ và phối đồ tự do nam nữ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
