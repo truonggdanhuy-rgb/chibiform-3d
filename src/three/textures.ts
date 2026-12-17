@@ -159,6 +159,33 @@ export function createFaceTexture(
         }
       }
     }
+  } else if (params.blushStyle === 'whiskers') {
+    for (const dir of [-1, 1]) {
+      const bx = cx + dir * (cheekSpread - 4);
+      const by = cheekY;
+      const grad = ctx.createRadialGradient(bx, by, 3, bx, by, 34);
+      grad.addColorStop(0, 'rgba(232, 118, 128, 0.44)');
+      grad.addColorStop(1, 'rgba(232, 118, 128, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 35, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3 crisp Naruto cheek whisker marks
+      ctx.strokeStyle = 'rgba(42, 30, 26, 0.78)';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      for (const [wy, tilt] of [
+        [-10, -2.5],
+        [0, 0],
+        [10, 2.5],
+      ] as const) {
+        ctx.beginPath();
+        ctx.moveTo(bx - 16, by + wy - tilt * dir * 0.4);
+        ctx.quadraticCurveTo(bx, by + wy - 1.5, bx + 16, by + wy + tilt * dir * 0.4);
+        ctx.stroke();
+      }
+    }
   }
 
   // Eyebrows (drawn cleanly above the eyes)
@@ -462,6 +489,61 @@ export function createFaceTexture(
       ctx.beginPath();
       ctx.arc(ex - 8, ey - 8, 5, 0, Math.PI * 2);
       ctx.fill();
+    } else if (params.eyeStyle === 'anime-round') {
+      // Big soulful round anime chibi eye matching reference (bright center-top highlight + crisp lower lashes)
+      const rx = 29;
+      const ry = 33;
+
+      ctx.fillStyle = '#141318';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + 2, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle warm dark rim softening
+      ctx.strokeStyle = '#09090c';
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Crisp bright white central catchlight (exact chibi anime-boy look)
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 1, ey - 1, 9.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny upper outer sparkle dot
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(ex + side * 12, ey - 14, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Upper outer flick lash
+      ctx.strokeStyle = '#141318';
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ex + side * (rx - 3), ey - 14);
+      ctx.quadraticCurveTo(
+        ex + side * (rx + 9),
+        ey - 21,
+        ex + side * (rx + 7),
+        ey - 28,
+      );
+      ctx.stroke();
+
+      // 3 crisp radiating lower lashes hugging the bottom edge
+      const arcCy = ey + 4;
+      const arcR = 33;
+      ctx.lineWidth = 3.0;
+      for (const a of [Math.PI * 0.34, Math.PI * 0.5, Math.PI * 0.66]) {
+        const sx = ex + Math.cos(a) * arcR;
+        const sy = arcCy + Math.sin(a) * arcR;
+        const tx = ex + Math.cos(a) * (arcR + 8.5);
+        const ty = arcCy + Math.sin(a) * (arcR + 8.5);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   };
@@ -548,6 +630,18 @@ export function createFaceTexture(
     ctx.moveTo(cx - 18, mouthY + 3);
     ctx.quadraticCurveTo(cx - 9, mouthY - 4, cx, mouthY + 3);
     ctx.quadraticCurveTo(cx + 9, mouthY + 10, cx + 18, mouthY + 3);
+    ctx.stroke();
+  } else if (params.mouthStyle === 'anime-grin') {
+    // Confident bright anime hero grin
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 21, mouthY - 2);
+    ctx.quadraticCurveTo(cx, mouthY + 3, cx + 21, mouthY - 3);
+    ctx.quadraticCurveTo(cx + 16, mouthY + 15, cx, mouthY + 15);
+    ctx.quadraticCurveTo(cx - 16, mouthY + 15, cx - 21, mouthY - 2);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   }
   ctx.restore();
@@ -1102,6 +1196,103 @@ export function createOutfitTexture(
     ctx.lineTo(cx + 32, 224);
     ctx.closePath();
     ctx.fill();
+  } else if (params.topStyle === 'naruto-jacket') {
+    // Naruto Shippuden-inspired black & orange zip-up shinobi tracksuit
+    const orange = params.topColor || '#ea6624';
+    const black = params.topAccentColor || '#1a1b20';
+
+    ctx.fillStyle = orange;
+    ctx.fillRect(0, 0, w, h);
+    addSoftFabricFolds(ctx, w, h, 140, 10, 0.10);
+
+    // Upper black yoke covering collar, shoulders, and upper chest curve
+    ctx.fillStyle = black;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, 165);
+    ctx.bezierCurveTo(w * 0.78, 175, cx + 125, 160, cx + 70, 118);
+    ctx.lineTo(cx - 70, 118);
+    ctx.bezierCurveTo(cx - 125, 160, w * 0.22, 175, 0, 165);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle fabric fold shading inside black upper yoke
+    const yokeShade = ctx.createLinearGradient(0, 0, 0, 175);
+    yokeShade.addColorStop(0, 'rgba(255,255,255,0.06)');
+    yokeShade.addColorStop(1, 'rgba(0,0,0,0.22)');
+    ctx.fillStyle = yokeShade;
+    ctx.fillRect(0, 0, w, 175);
+
+    // Center front metallic zipper placket & subtle jacket seam creases
+    ctx.fillStyle = '#111216';
+    ctx.fillRect(cx - 12, 0, 24, h - 14);
+    ctx.strokeStyle = 'rgba(212, 212, 216, 0.45)';
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(cx, 12);
+    ctx.lineTo(cx, h - 24);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Zipper pull slider near collar
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(cx - 7, 36, 14, 22, 3);
+    ctx.fill();
+
+    // Stylized jacket creases along orange front panels
+    ctx.strokeStyle = 'rgba(65, 22, 6, 0.36)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * 32, 185);
+      ctx.quadraticCurveTo(cx + dir * 68, 285, cx + dir * 48, 395);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * 102, 215);
+      ctx.quadraticCurveTo(cx + dir * 135, 310, cx + dir * 105, 415);
+      ctx.stroke();
+    }
+
+    // Ribbed black bottom waistband + tiny orange shirt hem peek underneath
+    ctx.fillStyle = black;
+    ctx.fillRect(0, h - 58, w, 44);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 3;
+    for (let x = 16; x < w; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, h - 56);
+      ctx.lineTo(x, h - 16);
+      ctx.stroke();
+    }
+    ctx.fillStyle = orange;
+    ctx.fillRect(0, h - 14, w, 14);
+
+    // Classic red spiral clan emblem centered on back (u = 0 / w seam!)
+    for (const bx of [0, w]) {
+      ctx.save();
+      ctx.translate(bx, 228);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const t = (i / 48) * 2.3 * Math.PI * 2;
+        const r = (i / 48) * 32;
+        const px = Math.cos(t) * r;
+        const py = Math.sin(t) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   return configureColorTexture(canvas, maxAnisotropy);
@@ -1873,3 +2064,69 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   tex.needsUpdate = true;
   return tex;
 }
+
+export function createHeadbandPlateTexture(
+  maxAnisotropy = 8,
+): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, '#94a3b8');
+  grad.addColorStop(0.25, '#e2e8f0');
+  grad.addColorStop(0.5, '#f8fafc');
+  grad.addColorStop(0.75, '#cbd5e1');
+  grad.addColorStop(1, '#94a3b8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle recessed border
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
+
+  // Side rivets (3 per side)
+  ctx.fillStyle = '#334155';
+  for (const rx of [22, w - 22]) {
+    for (const ry of [28, 64, 100]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Engraved shinobi leaf-swirl emblem at center
+  const cx = w * 0.5;
+  const cy = h * 0.52;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Inner spiral + leaf tail + small triangle tip
+  ctx.beginPath();
+  for (let i = 0; i <= 46; i++) {
+    const t = (i / 46) * 1.95 * Math.PI * 2;
+    const r = (i / 46) * 26;
+    const px = cx + Math.cos(t - 0.5) * r;
+    const py = cy + Math.sin(t - 0.5) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.lineTo(cx + 38, cy + 12);
+  ctx.stroke();
+
+  // Upper-left leaf beak
+  ctx.beginPath();
+  ctx.moveTo(cx - 18, cy - 18);
+  ctx.lineTo(cx - 33, cy - 30);
+  ctx.lineTo(cx - 11, cy - 26);
+  ctx.stroke();
+
+  return configureColorTexture(canvas, maxAnisotropy);
+}
+

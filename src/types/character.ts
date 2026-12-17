@@ -7,7 +7,8 @@ export type HairStyleId =
   | 'wiigirl-drills'
   | 'miku-twintails'
   | 'wolf-cut'
-  | 'preppy-crop';
+  | 'preppy-crop'
+  | 'anime-spiky';
 
 export type EyeStyleId =
   | 'apple-lash'
@@ -20,7 +21,8 @@ export type EyeStyleId =
   | 'wink-cute'
   | 'sleepy-chill'
   | 'dizzy-spiral'
-  | 'heart-eyes';
+  | 'heart-eyes'
+  | 'anime-round';
 
 export type MouthStyleId =
   | 'happy-v'
@@ -31,7 +33,8 @@ export type MouthStyleId =
   | 'tongue-blep'
   | 'o-surprised'
   | 'smirk-cool'
-  | 'wavy-nervous';
+  | 'wavy-nervous'
+  | 'anime-grin';
 
 export type BrowStyleId =
   | 'none'
@@ -44,6 +47,7 @@ export type BlushStyleId =
   | 'swirl'
   | 'rosy'
   | 'freckles'
+  | 'whiskers'
   | 'none';
 
 export type TopStyleId =
@@ -55,7 +59,8 @@ export type TopStyleId =
   | 'miku-uniform'
   | 'varsity-tee'
   | 'oversized-hoodie'
-  | 'sailor-top';
+  | 'sailor-top'
+  | 'naruto-jacket';
 
 export type BottomStyleId =
   | 'mini-hem-garters'
@@ -64,6 +69,7 @@ export type BottomStyleId =
   | 'thigh-highs'
   | 'denim-shorts'
   | 'cargo-shorts'
+  | 'naruto-pants'
   | 'plain-hem'
   | 'none';
 
@@ -74,7 +80,8 @@ export type ShoeStyleId =
   | 'chunky-boot'
   | 'alien-slippers'
   | 'wiigirl-boots'
-  | 'miku-boots';
+  | 'miku-boots'
+  | 'shinobi-boots';
 
 export type AccessoryId =
   | 'apple-stem'
@@ -85,7 +92,8 @@ export type AccessoryId =
   | 'alien-hood'
   | 'miku-headset'
   | 'cat-ears'
-  | 'mini-beret';
+  | 'mini-beret'
+  | 'shinobi-headband';
 
 export type HandheldId =
   | 'none'

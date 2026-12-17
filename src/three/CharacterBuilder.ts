@@ -3,6 +3,7 @@ import type { CharacterConfig, HairStyleId, PoseId } from '../types/character';
 import {
   createAlienSlipperTexture,
   createFaceTexture,
+  createHeadbandPlateTexture,
   createLegGarterTexture,
   createOutfitTexture,
   createShortsTexture,
@@ -528,6 +529,361 @@ function buildUnifiedHairGeometry(
   return geo;
 }
 
+interface AnimeTuftSpec {
+  az: number; // -PI..PI, 0 = front +Z
+  el: number; // polar angle from +Y crown (0 = top, PI/2 = equator)
+  wU: number; // tangent horizontal footprint radius (rad)
+  wV: number; // tangent vertical footprint radius (rad)
+  len: number; // displacement pull length
+  outward: number;
+  lift: number;
+  sweepBack: number;
+  drop: number;
+  twist: number;
+}
+
+function buildAnimeSpikyHairGeometry(
+  tuckForHood = false,
+): THREE.BufferGeometry {
+  // Single continuous sculpted mesh ("1 khối vít lên tỉa nhọn mượt mà") — ZERO disjoint cone primitives!
+  const rx = 0.47;
+  const ry = 0.39;
+  const rz = 0.41;
+
+  // Ragged layered bangs framing headband + cheek sideburns + spiky back nape
+  const rimProfile: HairProfilePoint[] = [
+    { angle: -Math.PI, endY: -0.29, endRScale: 1.15, zOffset: -0.06 },
+    { angle: -2.62, endY: -0.37, endRScale: 1.18, zOffset: -0.06 },
+    { angle: -2.18, endY: -0.26, endRScale: 1.14, zOffset: -0.03 },
+    { angle: -1.72, endY: -0.36, endRScale: 1.15, zOffset: 0.0 },
+    { angle: -1.34, endY: -0.24, endRScale: 1.07, zOffset: 0.03 },
+    { angle: -1.04, endY: -0.33, endRScale: 0.99, zOffset: 0.05 },
+    // Layered front bangs framing the headband cleanly from above without burying the metal plate
+    { angle: -0.78, endY: -0.08, endRScale: 1.09, zOffset: 0.02 },
+    { angle: -0.58, endY: 0.055, endRScale: 1.12, zOffset: 0.022 },
+    { angle: -0.40, endY: 0.165, endRScale: 1.10, zOffset: 0.015 },
+    { angle: -0.22, endY: 0.145, endRScale: 1.11, zOffset: 0.018 },
+    { angle: -0.05, endY: 0.205, endRScale: 1.10, zOffset: 0.012 },
+    { angle: 0.14, endY: 0.142, endRScale: 1.11, zOffset: 0.018 },
+    { angle: 0.34, endY: 0.195, endRScale: 1.10, zOffset: 0.012 },
+    { angle: 0.56, endY: 0.055, endRScale: 1.12, zOffset: 0.022 },
+    { angle: 0.78, endY: -0.08, endRScale: 1.09, zOffset: 0.02 },
+    { angle: 1.04, endY: -0.33, endRScale: 0.99, zOffset: 0.05 },
+    { angle: 1.34, endY: -0.24, endRScale: 1.07, zOffset: 0.03 },
+    { angle: 1.72, endY: -0.36, endRScale: 1.15, zOffset: 0.0 },
+    { angle: 2.18, endY: -0.26, endRScale: 1.14, zOffset: -0.03 },
+    { angle: 2.62, endY: -0.37, endRScale: 1.18, zOffset: -0.06 },
+    { angle: Math.PI, endY: -0.29, endRScale: 1.15, zOffset: -0.06 },
+  ];
+
+  // High-density smooth meridian-angle grid (merge uniform grid + exact bangs notch angles)
+  const angleSet = new Set<number>();
+  const uniformCols = 112;
+  for (let i = 0; i <= uniformCols; i++) {
+    angleSet.add(-Math.PI + (i / uniformCols) * Math.PI * 2);
+  }
+  for (const pt of rimProfile) angleSet.add(pt.angle);
+  const angles = Array.from(angleSet).sort((a, b) => a - b);
+  const cols = angles.length - 1;
+  const rows = 44;
+
+  const baseShell = tuckForHood ? 1.10 : 1.15;
+  const evalBase = (
+    angle: number,
+    v: number,
+    isInner: boolean,
+  ): [number, number, number] => {
+    const sample = sampleHairProfile(angle, rimProfile);
+    const sinA = Math.sin(angle);
+    const cosA = Math.cos(angle);
+    const shellScale = baseShell + (isInner ? -0.042 : 0);
+    const crownY = ry * shellScale;
+    const browLatY = 0.23;
+    const splitV = 0.48;
+    const phiBrow = Math.acos(THREE.MathUtils.clamp(browLatY / ry, -0.95, 0.98));
+
+    if (v <= splitV) {
+      const theta = (v / splitV) * phiBrow;
+      const y = Math.cos(theta) * crownY;
+      const cosRatio = THREE.MathUtils.clamp(y / crownY, -1, 1);
+      const rScale = Math.sqrt(Math.max(0, 1 - cosRatio * cosRatio)) * shellScale;
+      return [sinA * rx * rScale, y, cosA * rz * rScale];
+    }
+
+    const vt = (v - splitV) / (1 - splitV);
+    const startY = Math.cos(phiBrow) * crownY;
+    const targetY = Math.min(sample.endY, startY - 0.005);
+    const baseY = THREE.MathUtils.lerp(startY, targetY, vt);
+    const y = isInner ? baseY + 0.007 * vt : baseY;
+
+    let rScale: number;
+    if (y >= 0) {
+      const cosRatio = THREE.MathUtils.clamp(y / crownY, -1, 1);
+      rScale = Math.sqrt(Math.max(0, 1 - cosRatio * cosRatio)) * shellScale;
+    } else {
+      const belowFrac =
+        targetY < 0 ? THREE.MathUtils.clamp(baseY / targetY, 0, 1) : 0;
+      const cappedEndR =
+        tuckForHood && Math.abs(angle) > 0.72 && baseY > -0.45
+          ? Math.min(sample.endRScale, 1.07)
+          : sample.endRScale;
+      const outerR = THREE.MathUtils.lerp(
+        baseShell,
+        cappedEndR,
+        Math.pow(belowFrac, 0.9),
+      );
+      const headRAtY =
+        Math.abs(baseY) < ry
+          ? Math.sqrt(Math.max(0, 1 - (baseY / ry) * (baseY / ry))) * 1.04
+          : 0;
+      const safeOuterR = Math.max(outerR, headRAtY + 0.072);
+      rScale = isInner ? Math.max(0.76, safeOuterR - 0.044) : safeOuterR;
+    }
+
+    const zShift = (isInner ? sample.zOffset * 0.5 : sample.zOffset) * vt;
+    return [sinA * rx * rScale, y, cosA * rz * rScale + zShift];
+  };
+
+  // Curated layered anime spiky hair tufts (crown, upper side halo, mid/back shingles, swept bangs)
+  const tuftScale = tuckForHood ? 0.35 : 1.0;
+  const rawTufts: AnimeTuftSpec[] = [
+    // Tier 1: Top crown tufts (subtle organic asymmetry, swept up & slightly back)
+    { az: -0.55, el: 0.24, wU: 0.27, wV: 0.25, len: 0.21, outward: 0.75, lift: 0.65, sweepBack: 0.22, drop: 0, twist: 0.2 },
+    { az: 0.68, el: 0.28, wU: 0.26, wV: 0.24, len: 0.19, outward: 0.78, lift: 0.62, sweepBack: 0.18, drop: 0, twist: -0.3 },
+    { az: -1.85, el: 0.26, wU: 0.28, wV: 0.26, len: 0.22, outward: 0.76, lift: 0.58, sweepBack: 0.30, drop: 0, twist: 0.4 },
+    { az: 2.05, el: 0.30, wU: 0.27, wV: 0.25, len: 0.21, outward: 0.76, lift: 0.55, sweepBack: 0.32, drop: 0, twist: -0.2 },
+    { az: 0.05, el: 0.38, wU: 0.26, wV: 0.24, len: 0.17, outward: 0.72, lift: 0.62, sweepBack: 0.12, drop: 0, twist: 0.1 },
+
+    // Tier 2: Iconic wide halo flare (gives Naruto's signature bouncy spiky crown silhouette!)
+    { az: -0.92, el: 0.62, wU: 0.27, wV: 0.25, len: 0.27, outward: 0.82, lift: 0.52, sweepBack: 0.14, drop: 0, twist: 0.3 },
+    { az: 0.96, el: 0.60, wU: 0.27, wV: 0.25, len: 0.26, outward: 0.82, lift: 0.54, sweepBack: 0.14, drop: 0, twist: -0.3 },
+    { az: -1.48, el: 0.64, wU: 0.28, wV: 0.25, len: 0.28, outward: 0.86, lift: 0.42, sweepBack: 0.18, drop: 0, twist: 0.5 },
+    { az: 1.52, el: 0.62, wU: 0.28, wV: 0.25, len: 0.27, outward: 0.86, lift: 0.44, sweepBack: 0.18, drop: 0, twist: -0.5 },
+    { az: -2.12, el: 0.64, wU: 0.27, wV: 0.25, len: 0.24, outward: 0.84, lift: 0.36, sweepBack: 0.28, drop: 0, twist: 0.2 },
+    { az: 2.18, el: 0.66, wU: 0.27, wV: 0.25, len: 0.23, outward: 0.84, lift: 0.34, sweepBack: 0.28, drop: 0, twist: -0.2 },
+    { az: -2.75, el: 0.66, wU: 0.27, wV: 0.24, len: 0.22, outward: 0.85, lift: 0.30, sweepBack: 0.30, drop: 0, twist: 0.35 },
+    { az: 2.82, el: 0.68, wU: 0.27, wV: 0.24, len: 0.22, outward: 0.85, lift: 0.28, sweepBack: 0.30, drop: 0, twist: -0.35 },
+    { az: -0.45, el: 0.66, wU: 0.24, wV: 0.22, len: 0.18, outward: 0.78, lift: 0.52, sweepBack: 0.08, drop: 0, twist: 0.15 },
+    { az: 0.46, el: 0.64, wU: 0.24, wV: 0.22, len: 0.18, outward: 0.78, lift: 0.52, sweepBack: 0.08, drop: 0, twist: -0.15 },
+
+    // Tier 3: Lower temple & back head layered locks (cleanly behind face plane)
+    { az: -1.18, el: 1.02, wU: 0.25, wV: 0.24, len: 0.23, outward: 0.90, lift: 0.16, sweepBack: 0.22, drop: 0, twist: 0.3 },
+    { az: 1.22, el: 1.00, wU: 0.25, wV: 0.24, len: 0.22, outward: 0.90, lift: 0.18, sweepBack: 0.22, drop: 0, twist: -0.3 },
+    { az: -1.78, el: 1.04, wU: 0.26, wV: 0.24, len: 0.22, outward: 0.88, lift: 0.06, sweepBack: 0.26, drop: 0.10, twist: 0.2 },
+    { az: 1.82, el: 1.04, wU: 0.26, wV: 0.24, len: 0.22, outward: 0.88, lift: 0.06, sweepBack: 0.26, drop: 0.10, twist: -0.2 },
+    { az: -2.42, el: 1.06, wU: 0.27, wV: 0.25, len: 0.21, outward: 0.86, lift: 0, sweepBack: 0.30, drop: 0.16, twist: 0.4 },
+    { az: 2.48, el: 1.06, wU: 0.27, wV: 0.25, len: 0.21, outward: 0.86, lift: 0, sweepBack: 0.30, drop: 0.16, twist: -0.4 },
+    { az: Math.PI, el: 1.04, wU: 0.28, wV: 0.25, len: 0.20, outward: 0.85, lift: 0.04, sweepBack: 0.32, drop: 0.14, twist: 0 },
+
+    // Lower nape flare locks
+    { az: -1.45, el: 1.38, wU: 0.23, wV: 0.22, len: 0.16, outward: 0.86, lift: 0, sweepBack: 0.22, drop: 0.26, twist: 0.2 },
+    { az: 1.48, el: 1.38, wU: 0.23, wV: 0.22, len: 0.16, outward: 0.86, lift: 0, sweepBack: 0.22, drop: 0.26, twist: -0.2 },
+    { az: -2.18, el: 1.42, wU: 0.25, wV: 0.22, len: 0.17, outward: 0.84, lift: 0, sweepBack: 0.28, drop: 0.30, twist: 0.1 },
+    { az: 2.22, el: 1.42, wU: 0.25, wV: 0.22, len: 0.17, outward: 0.84, lift: 0, sweepBack: 0.28, drop: 0.30, twist: -0.1 },
+    { az: -2.85, el: 1.44, wU: 0.26, wV: 0.23, len: 0.16, outward: 0.82, lift: 0, sweepBack: 0.30, drop: 0.32, twist: 0.25 },
+    { az: 2.85, el: 1.44, wU: 0.26, wV: 0.23, len: 0.16, outward: 0.82, lift: 0, sweepBack: 0.30, drop: 0.32, twist: -0.25 },
+
+    // Tier 4: Forward-curled layered bangs ridge over the headband
+    { az: -0.58, el: 0.94, wU: 0.20, wV: 0.19, len: 0.11, outward: 0.56, lift: 0.10, sweepBack: 0, drop: 0.65, twist: 0.1 },
+    { az: -0.24, el: 0.92, wU: 0.20, wV: 0.19, len: 0.10, outward: 0.52, lift: 0.12, sweepBack: 0, drop: 0.68, twist: -0.1 },
+    { az: 0.04, el: 0.90, wU: 0.20, wV: 0.19, len: 0.105, outward: 0.54, lift: 0.14, sweepBack: 0, drop: 0.66, twist: 0 },
+    { az: 0.32, el: 0.92, wU: 0.20, wV: 0.19, len: 0.10, outward: 0.52, lift: 0.12, sweepBack: 0, drop: 0.68, twist: 0.1 },
+    { az: 0.60, el: 0.95, wU: 0.20, wV: 0.19, len: 0.11, outward: 0.56, lift: 0.10, sweepBack: 0, drop: 0.65, twist: -0.1 },
+  ];
+
+  // Precompute tangent frames and 3D pull vectors for every tuft
+  const tufts = rawTufts.map((t) => {
+    const sinEl = Math.sin(t.el);
+    const dir = new THREE.Vector3(
+      sinEl * Math.sin(t.az),
+      Math.cos(t.el),
+      sinEl * Math.cos(t.az),
+    ).normalize();
+    const refUp = Math.abs(dir.y) > 0.92 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(refUp, dir).normalize();
+    const upTan = new THREE.Vector3().crossVectors(dir, right).normalize();
+    const pull = new THREE.Vector3(
+      dir.x * t.outward,
+      dir.y * t.outward + t.lift - t.drop,
+      dir.z * t.outward - t.sweepBack,
+    ).normalize();
+    return { ...t, len: t.len * tuftScale, dir, right, upTan, pull };
+  });
+
+  // Evaluate base outer dome vertices first
+  const totalOuter = (rows + 1) * (cols + 1);
+  const outerBase: THREE.Vector3[] = [];
+  const outerUnit: THREE.Vector3[] = [];
+  const outerVFrac: number[] = [];
+
+  for (let row = 0; row <= rows; row++) {
+    const v = row / rows;
+    for (let col = 0; col <= cols; col++) {
+      const [bx, by, bz] = evalBase(angles[col], v, false);
+      const p = new THREE.Vector3(bx, by, bz);
+      outerBase.push(p);
+      outerUnit.push(new THREE.Vector3(bx / rx, by / ry, bz / rz).normalize());
+      outerVFrac.push(v);
+    }
+  }
+
+  // Snap closest interior vertex of each tuft onto its exact axis so every spike tip is razor-crisp
+  const snappedVert = new Set<number>();
+  for (const t of tufts) {
+    let bestIdx = -1;
+    let bestDot = -2;
+    for (let row = 2; row <= rows - 5; row++) {
+      for (let col = 0; col < cols; col++) {
+        const idx = row * (cols + 1) + col;
+        if (snappedVert.has(idx)) continue;
+        const dot = outerUnit[idx].dot(t.dir);
+        if (dot > bestDot) {
+          bestDot = dot;
+          bestIdx = idx;
+        }
+      }
+    }
+    if (bestIdx >= 0 && bestDot > 0.96) {
+      snappedVert.add(bestIdx);
+      outerUnit[bestIdx].copy(t.dir);
+      const col = bestIdx % (cols + 1);
+      const row = Math.floor(bestIdx / (cols + 1));
+      const v = row / rows;
+      const targetAz = Math.atan2(t.dir.x, t.dir.z);
+      const [sx, sy, sz] = evalBase(targetAz, v, false);
+      outerBase[bestIdx].set(sx, sy, sz);
+      if (col === 0) {
+        const seamIdx = row * (cols + 1) + cols;
+        outerUnit[seamIdx].copy(t.dir);
+        outerBase[seamIdx].set(sx, sy, sz);
+      }
+    }
+  }
+
+  // Sculpt the single outer surface + compute AO vertex colors
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const outerIndices: number[] = [];
+  const innerIndices: number[] = [];
+
+  const diff = new THREE.Vector3();
+  const bestVec = new THREE.Vector3();
+  const secondVec = new THREE.Vector3();
+
+  for (let idx = 0; idx < totalOuter; idx++) {
+    const p = outerBase[idx];
+    const u = outerUnit[idx];
+    const v = outerVFrac[idx];
+    const rimFade = 1 - THREE.MathUtils.smoothstep(v, 0.78, 1.0);
+
+    let bestMag = 0;
+    let secondMag = 0;
+    bestVec.set(0, 0, 0);
+    secondVec.set(0, 0, 0);
+
+    for (const t of tufts) {
+      if (u.dot(t.dir) < 0.25) continue;
+      diff.subVectors(u, t.dir);
+      const du = diff.dot(t.right);
+      const dv = diff.dot(t.upTan);
+      const rEllip = Math.sqrt(
+        (du / t.wU) * (du / t.wU) + (dv / t.wV) * (dv / t.wV),
+      );
+      if (rEllip >= 1.12) continue;
+
+      const localPhi = Math.atan2(dv, du);
+      const bladeMod = 1 + 0.11 * Math.cos(4 * localPhi + t.twist);
+      const d = rEllip / bladeMod;
+      if (d >= 1.0) continue;
+
+      const s = 1.0 - d;
+      // C1 seamless root blend (slope 0 at s=0), sharp pointed tip at s=1!
+      const taper = Math.pow(s, 1.44);
+      const mag = t.len * taper * rimFade;
+
+      if (mag > bestMag) {
+        secondMag = bestMag;
+        secondVec.copy(bestVec);
+        bestMag = mag;
+        bestVec.copy(t.pull).multiplyScalar(mag);
+      } else if (mag > secondMag) {
+        secondMag = mag;
+        secondVec.copy(t.pull).multiplyScalar(mag);
+      }
+    }
+
+    const blendFactor = bestMag > 1e-4 ? 0.14 * (secondMag / bestMag) : 0;
+    const dx = bestVec.x + secondVec.x * blendFactor;
+    const dy = bestVec.y + secondVec.y * blendFactor;
+    const dz = bestVec.z + secondVec.z * blendFactor;
+    const dispLen = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+    positions.push(p.x + dx, p.y + dy, p.z + dz);
+
+    // Subtle root-to-tip ambient occlusion shading
+    const ao = THREE.MathUtils.clamp(
+      0.62 + 0.38 * Math.min(1, dispLen / (0.17 * tuftScale + 1e-4)),
+      0.60,
+      1.0,
+    );
+    colors.push(ao, ao, ao);
+  }
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const a = row * (cols + 1) + col;
+      const b = a + cols + 1;
+      const c = a + 1;
+      const d = b + 1;
+      outerIndices.push(a, b, c);
+      outerIndices.push(c, b, d);
+    }
+  }
+
+  // Inner lining shell welded seamlessly along the front bangs & nape rim
+  const innerStartVert = totalOuter;
+  for (let row = 0; row <= rows; row++) {
+    const v = row / rows;
+    for (let col = 0; col <= cols; col++) {
+      const [ix, iy, iz] = evalBase(angles[col], v, true);
+      positions.push(ix, iy, iz);
+      colors.push(0.56, 0.56, 0.56);
+    }
+  }
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const a = innerStartVert + row * (cols + 1) + col;
+      const b = a + cols + 1;
+      const c = a + 1;
+      const d = b + 1;
+      innerIndices.push(a, c, b);
+      innerIndices.push(c, d, b);
+    }
+  }
+
+  const outerRimRow = rows * (cols + 1);
+  const innerRimRow = innerStartVert + rows * (cols + 1);
+  for (let col = 0; col < cols; col++) {
+    const o0 = outerRimRow + col;
+    const o1 = outerRimRow + col + 1;
+    const i0 = innerRimRow + col;
+    const i1 = innerRimRow + col + 1;
+    outerIndices.push(o0, i0, o1);
+    outerIndices.push(o1, i0, i1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex([...outerIndices, ...innerIndices]);
+  geo.clearGroups();
+  geo.addGroup(0, outerIndices.length, 0);
+  geo.addGroup(outerIndices.length, innerIndices.length, 1);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function buildSculptedZigzagPigtailGeometry(side: -1 | 1): THREE.BufferGeometry {
   // Single continuous Lathe/profiled zig-zag braid mesh (no disjoint beads!)
   const pts: THREE.Vector2[] = [];
@@ -959,19 +1315,19 @@ function buildSoftSleeveGeometry(
   topR: number,
   botR: number,
 ): THREE.BufferGeometry {
-  // Smooth organic raglan shoulder dome + gently flared sleeve + inward cuff thickness
+  // Ordered bottom -> top so LatheGeometry normals face cleanly OUTWARD around the arm!
   const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, 0.052),
-    new THREE.Vector2(topR * 0.56, 0.044),
-    new THREE.Vector2(topR * 0.88, 0.024),
-    new THREE.Vector2(topR, 0.0),
-    new THREE.Vector2(THREE.MathUtils.lerp(topR, botR, 0.5), -length * 0.5),
-    new THREE.Vector2(botR, -length),
-    new THREE.Vector2(botR - 0.008, -length - 0.006),
     new THREE.Vector2(0.044, -length + 0.028),
+    new THREE.Vector2(botR - 0.008, -length - 0.006),
+    new THREE.Vector2(botR, -length),
+    new THREE.Vector2(THREE.MathUtils.lerp(topR, botR, 0.52), -length * 0.5),
+    new THREE.Vector2(topR, 0.0),
+    new THREE.Vector2(topR * 0.88, 0.024),
+    new THREE.Vector2(topR * 0.56, 0.044),
+    new THREE.Vector2(0.0, 0.052),
   ];
   const geo = new THREE.LatheGeometry(pts, 18);
-  geo.scale(1.0, 1.0, 0.94);
+  geo.scale(1.0, 1.0, 0.96);
   geo.computeVertexNormals();
   return geo;
 }
@@ -1108,6 +1464,8 @@ export function buildChibiCharacter(
     }),
   );
 
+  const useHairVertexAO = config.hairStyle === 'anime-spiky';
+
   const hairMat = trackMat(
     rig,
     new THREE.MeshStandardMaterial({
@@ -1115,6 +1473,7 @@ export function buildChibiCharacter(
       roughness: 0.72,
       metalness: 0.02,
       envMapIntensity: 0.35,
+      vertexColors: useHairVertexAO,
     }),
   );
 
@@ -1125,6 +1484,7 @@ export function buildChibiCharacter(
       roughness: 0.78,
       metalness: 0.0,
       envMapIntensity: 0.25,
+      vertexColors: useHairVertexAO,
     }),
   );
 
@@ -1199,7 +1559,8 @@ export function buildChibiCharacter(
     config.topStyle === 'oreo-tee' ||
     config.topStyle === 'varsity-tee' ||
     config.topStyle === 'oversized-hoodie' ||
-    config.topStyle === 'sailor-top';
+    config.topStyle === 'sailor-top' ||
+    config.topStyle === 'naruto-jacket';
 
   const torsoY = isDress ? 0.94 : 0.955;
   const torsoGeo = trackGeo(rig, buildSoftGarmentGeometry(isDress));
@@ -1251,9 +1612,43 @@ export function buildChibiCharacter(
     bodyGroup.add(hood);
   }
 
+  if (config.topStyle === 'naruto-jacket') {
+    // High stand-up black shinobi tracksuit collar framing the neck
+    const collarMat = trackMat(
+      rig,
+      new THREE.MeshStandardMaterial({
+        color: config.topAccentColor || '#1a1b20',
+        roughness: 0.76,
+        envMapIntensity: 0.28,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const collarGeo = trackGeo(
+      rig,
+      new THREE.CylinderGeometry(0.128, 0.138, 0.088, 18, 1, true),
+    );
+    collarGeo.scale(1.06, 1, 0.9);
+    const collar = new THREE.Mesh(collarGeo, collarMat);
+    collar.position.set(0, 1.205, 0);
+    tagCategory(collar, 'top');
+    bodyGroup.add(collar);
+
+    const collarRimGeo = trackGeo(
+      rig,
+      new THREE.TorusGeometry(0.125, 0.015, 8, 20),
+    );
+    collarRimGeo.rotateX(Math.PI * 0.5);
+    collarRimGeo.scale(1.06, 1, 0.9);
+    const collarRim = new THREE.Mesh(collarRimGeo, collarMat);
+    collarRim.position.set(0, 1.245, 0);
+    tagCategory(collarRim, 'top');
+    bodyGroup.add(collarRim);
+  }
+
   // Modest undershorts/bloomers core inside skirts & dresses (zero gaps, zero bare pelvis)
+  const isPants = config.bottomStyle === 'naruto-pants';
   const hipColor =
-    isShorts || isSkirt
+    isShorts || isSkirt || isPants
       ? config.bottomColor
       : '#20222b';
   const hipMat = trackMat(
@@ -1337,6 +1732,16 @@ export function buildChibiCharacter(
         bodyGroup.add(flap);
       }
     }
+  } else if (isPants) {
+    // Full pelvis waist wrap for long ninja trousers (zero gaps)
+    const waistGeo = trackGeo(
+      rig,
+      buildSoftSkirtGeometry(0.184, 0.194, 0.16, 4, 0.002),
+    );
+    const waistMesh = new THREE.Mesh(waistGeo, bottomMat);
+    waistMesh.position.y = 0.692;
+    tagCategory(waistMesh, 'bottom');
+    bodyGroup.add(waistMesh);
   }
 
   // ==================== 3. CLEAR OUTWARD ARMS & SCULPTED SLEEVES ====================
@@ -1357,7 +1762,16 @@ export function buildChibiCharacter(
             envMapIntensity: 0.28,
           }),
         )
-      : topSolidMat;
+      : config.topStyle === 'naruto-jacket'
+        ? trackMat(
+            rig,
+            new THREE.MeshStandardMaterial({
+              color: config.topAccentColor || '#1a1b20',
+              roughness: 0.78,
+              envMapIntensity: 0.28,
+            }),
+          )
+        : topSolidMat;
 
   const warmerBaseMat = trackMat(
     rig,
@@ -1386,8 +1800,17 @@ export function buildChibiCharacter(
     bodyGroup.add(pivot);
 
     if (hasSleeves) {
-      const sleeveLen = config.topStyle === 'oversized-hoodie' ? 0.235 : 0.132;
-      const sleeveRBot = config.topStyle === 'oversized-hoodie' ? 0.086 : 0.078;
+      const isNarutoJacket = config.topStyle === 'naruto-jacket';
+      const sleeveLen = isNarutoJacket
+        ? 0.345
+        : config.topStyle === 'oversized-hoodie'
+          ? 0.235
+          : 0.132;
+      const sleeveRBot = isNarutoJacket
+        ? 0.072
+        : config.topStyle === 'oversized-hoodie'
+          ? 0.086
+          : 0.078;
       const sleeveGeo = trackGeo(
         rig,
         buildSoftSleeveGeometry(sleeveLen, 0.066, sleeveRBot),
@@ -1395,6 +1818,35 @@ export function buildChibiCharacter(
       const sleeve = new THREE.Mesh(sleeveGeo, sleeveMat);
       tagCategory(sleeve, 'top');
       pivot.add(sleeve);
+
+      if (isNarutoJacket) {
+        // White & crimson circular Uzumaki shoulder crest patch on upper sleeves
+        const patchMat = trackMat(
+          rig,
+          new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 }),
+        );
+        const crestRedMat = trackMat(
+          rig,
+          new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.55 }),
+        );
+        const patchGeo = trackGeo(
+          rig,
+          new THREE.CylinderGeometry(0.036, 0.036, 0.012, 12),
+        );
+        patchGeo.rotateZ(Math.PI * 0.5);
+        const patch = new THREE.Mesh(patchGeo, patchMat);
+        patch.position.set(side * 0.064, -0.078, 0);
+        const dotGeo = trackGeo(
+          rig,
+          new THREE.CylinderGeometry(0.019, 0.019, 0.015, 10),
+        );
+        dotGeo.rotateZ(Math.PI * 0.5);
+        const dot = new THREE.Mesh(dotGeo, crestRedMat);
+        dot.position.set(side * 0.065, -0.078, 0);
+        tagCategory(patch, 'top');
+        tagCategory(dot, 'top');
+        pivot.add(patch, dot);
+      }
     }
 
     const armGeo = trackGeo(
@@ -1588,9 +2040,11 @@ export function buildChibiCharacter(
           ? '#d92638'
           : config.shoeStyle === 'miku-boots'
             ? '#4cd6e3'
-            : config.shoeStyle === 'alien-slippers'
-              ? '#6ea814'
-              : '#2c1512';
+            : config.shoeStyle === 'shinobi-boots'
+              ? '#0d0e12'
+              : config.shoeStyle === 'alien-slippers'
+                ? '#6ea814'
+                : '#2c1512';
 
   const shoeSoleMat = trackMat(
     rig,
@@ -1650,6 +2104,53 @@ export function buildChibiCharacter(
     tagCategory(leg, 'bottom');
     pivot.add(leg);
 
+    if (isPants) {
+      // Sculpted full-length ninja trousers covering legs smoothly down to boot collars
+      const pantGeo = trackGeo(
+        rig,
+        new THREE.CylinderGeometry(0.086, 0.104, 0.56, 14),
+      );
+      const pantMesh = new THREE.Mesh(pantGeo, bottomMat);
+      pantMesh.position.y = -0.26;
+      tagCategory(pantMesh, 'bottom');
+      pivot.add(pantMesh);
+
+      const cuffGeo = trackGeo(
+        rig,
+        new THREE.CylinderGeometry(0.108, 0.102, 0.055, 14),
+      );
+      const cuff = new THREE.Mesh(cuffGeo, bottomMat);
+      cuff.position.y = -0.535;
+      tagCategory(cuff, 'bottom');
+      pivot.add(cuff);
+
+      if (side === 1) {
+        // White shinobi thigh bandage wrap + small black kunai pouch on right leg
+        const wrapMat = trackMat(
+          rig,
+          new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.78 }),
+        );
+        const wrapGeo = trackGeo(
+          rig,
+          new THREE.CylinderGeometry(0.094, 0.096, 0.082, 14),
+        );
+        const wrap = new THREE.Mesh(wrapGeo, wrapMat);
+        wrap.position.y = -0.155;
+        tagCategory(wrap, 'bottom');
+        pivot.add(wrap);
+
+        const pouchMat = trackMat(
+          rig,
+          new THREE.MeshStandardMaterial({ color: '#111217', roughness: 0.65 }),
+        );
+        const pouchGeo = trackGeo(rig, new THREE.BoxGeometry(0.044, 0.095, 0.068));
+        const pouch = new THREE.Mesh(pouchGeo, pouchMat);
+        pouch.position.set(0.096, -0.155, 0.01);
+        tagCategory(pouch, 'bottom');
+        pivot.add(pouch);
+      }
+    }
+
     const shoeGroup = new THREE.Group();
     shoeGroup.position.set(0, -0.66, 0.04);
 
@@ -1667,8 +2168,9 @@ export function buildChibiCharacter(
     const upperH =
       config.shoeStyle === 'chunky-boot' ||
       config.shoeStyle === 'wiigirl-boots' ||
-      config.shoeStyle === 'miku-boots'
-        ? 0.102
+      config.shoeStyle === 'miku-boots' ||
+      config.shoeStyle === 'shinobi-boots'
+        ? 0.108
         : 0.082;
     const upperGeo = trackGeo(
       rig,
@@ -1722,6 +2224,17 @@ export function buildChibiCharacter(
       const stripe = new THREE.Mesh(stripeGeo, shoeSoleMat);
       stripe.position.set(0, soleH + upperH * 0.5, 0.035);
       shoeGroup.add(stripe);
+    } else if (config.shoeStyle === 'shinobi-boots') {
+      // Chunky shinobi boot cuff collar & front wrap detail (matches reference)
+      const collarGeo = trackGeo(
+        rig,
+        new THREE.CylinderGeometry(0.105, 0.102, 0.042, 8),
+      );
+      collarGeo.scale(0.95, 1, 1.32);
+      collarGeo.rotateY(Math.PI / 8);
+      const collar = new THREE.Mesh(collarGeo, shoeMainMat);
+      collar.position.set(0, soleH + upperH + 0.014, 0);
+      shoeGroup.add(collar);
     }
 
     tagCategory(shoeGroup, 'shoes');
@@ -1763,7 +2276,9 @@ export function buildChibiCharacter(
 
   const unifiedHairGeo = trackGeo(
     rig,
-    buildUnifiedHairGeometry(config.hairStyle, hasAlienHood),
+    config.hairStyle === 'anime-spiky'
+      ? buildAnimeSpikyHairGeometry(hasAlienHood)
+      : buildUnifiedHairGeometry(config.hairStyle, hasAlienHood),
   );
   const unifiedHairMesh = new THREE.Mesh(unifiedHairGeo, [
     hairMat,
@@ -2244,6 +2759,82 @@ export function buildChibiCharacter(
     pip.position.set(0.21, 0.48, 0.04);
     pip.rotation.z = -0.35;
     accGroup.add(pip);
+  }
+
+  if (config.accessories.includes('shinobi-headband')) {
+    const hbGroup = new THREE.Group();
+    hbGroup.position.set(0, 0.116, 0);
+    hbGroup.rotation.x = -0.04;
+
+    const clothMat = trackMat(
+      rig,
+      new THREE.MeshStandardMaterial({
+        color: '#1b1d24',
+        roughness: 0.78,
+        envMapIntensity: 0.25,
+        side: THREE.DoubleSide,
+      }),
+    );
+
+    const plateTex = trackTex(rig, createHeadbandPlateTexture(maxAnisotropy));
+    const plateMat = trackMat(
+      rig,
+      new THREE.MeshStandardMaterial({
+        map: plateTex,
+        roughness: 0.28,
+        metalness: 0.55,
+        envMapIntensity: 0.65,
+        side: THREE.DoubleSide,
+      }),
+    );
+
+    const bezelMat = trackMat(
+      rig,
+      new THREE.MeshStandardMaterial({
+        color: '#475569',
+        roughness: 0.35,
+        metalness: 0.5,
+        side: THREE.DoubleSide,
+      }),
+    );
+
+    // Cloth band sitting cleanly outside forehead hair shell (zero sunken clipping!)
+    const bandGeo = trackGeo(
+      rig,
+      new THREE.CylinderGeometry(0.534, 0.526, 0.098, 36, 1, true),
+    );
+    bandGeo.scale(1.02, 1, 0.925);
+    const band = new THREE.Mesh(bandGeo, clothMat);
+    hbGroup.add(band);
+
+    // Solid metallic plate + dark bezel resting proudly on front of cloth band
+    const bezelGeo = trackGeo(
+      rig,
+      new THREE.CylinderGeometry(0.542, 0.536, 0.096, 16, 1, true, -0.37, 0.74),
+    );
+    bezelGeo.scale(1.02, 1, 0.935);
+    const bezel = new THREE.Mesh(bezelGeo, bezelMat);
+    hbGroup.add(bezel);
+
+    const plateGeo = trackGeo(
+      rig,
+      new THREE.CylinderGeometry(0.547, 0.542, 0.086, 16, 1, true, -0.34, 0.68),
+    );
+    plateGeo.scale(1.02, 1, 0.942);
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    hbGroup.add(plate);
+
+    // Two neat trailing cloth ribbons tied at back
+    const tieGeo = trackGeo(rig, new THREE.BoxGeometry(0.052, 0.18, 0.016));
+    for (const side of [-1, 1]) {
+      const tie = new THREE.Mesh(tieGeo, clothMat);
+      tie.position.set(side * 0.06, -0.06, -0.52);
+      tie.rotation.z = side * 0.42;
+      tie.rotation.x = 0.28;
+      hbGroup.add(tie);
+    }
+
+    accGroup.add(hbGroup);
   }
 
   tagCategory(accGroup, 'accessories');

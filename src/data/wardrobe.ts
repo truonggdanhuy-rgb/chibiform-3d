@@ -39,6 +39,8 @@ export const COLOR_PALETTE = [
   '#f4efe9', // Cream White
   '#f472b6', // Candy Pink
   '#fb923c', // Tangerine
+  '#ea6624', // Shinobi Orange
+  '#f6dc46', // Naruto Sun Gold
   '#facc15', // Butter Yellow
   '#4ade80', // Mint Clover
   '#38bdf8', // Sky Blue
@@ -56,6 +58,7 @@ export const HAIR_ITEMS: WardrobeItem<HairStyleId>[] = [
   { id: 'miku-twintails', label: 'Hai Bím Dài Miku', gender: 'female', previewColor: '#4cd6e3' },
   { id: 'wolf-cut', label: 'Wolf Cut', gender: 'unisex', previewColor: '#52525b' },
   { id: 'preppy-crop', label: 'Tóc Gọn Nam', gender: 'male', previewColor: '#35241f' },
+  { id: 'anime-spiky', label: 'Tóc Gai Anime', gender: 'male', previewColor: '#f6dc46' },
 ];
 
 export const EYE_ITEMS: WardrobeItem<EyeStyleId>[] = [
@@ -70,6 +73,7 @@ export const EYE_ITEMS: WardrobeItem<EyeStyleId>[] = [
   { id: 'sleepy-chill', label: 'Mơ Màng Chill', gender: 'unisex', previewColor: '#191a20' },
   { id: 'dizzy-spiral', label: 'Xoắn Ngơ (@ @)', gender: 'unisex', previewColor: '#191a20' },
   { id: 'heart-eyes', label: 'Mắt Tim Hồng', gender: 'unisex', previewColor: '#e11d48' },
+  { id: 'anime-round', label: 'Mắt Tròn Anime', gender: 'unisex', previewColor: '#191a20', accentColor: '#ffffff' },
 ];
 
 export const MOUTH_ITEMS: WardrobeItem<MouthStyleId>[] = [
@@ -82,6 +86,7 @@ export const MOUTH_ITEMS: WardrobeItem<MouthStyleId>[] = [
   { id: 'o-surprised', label: 'Ngạc Nhiên (O)', gender: 'unisex', previewColor: '#ef4444' },
   { id: 'smirk-cool', label: 'Cười Nhếch Ngầu', gender: 'unisex', previewColor: '#191a20' },
   { id: 'wavy-nervous', label: 'Bối Rối (﹏)', gender: 'unisex', previewColor: '#191a20' },
+  { id: 'anime-grin', label: 'Cười Tự Tin Anime', gender: 'unisex', previewColor: '#ffffff' },
 ];
 
 export const BROW_ITEMS: WardrobeItem<BrowStyleId>[] = [
@@ -96,6 +101,7 @@ export const BLUSH_ITEMS: WardrobeItem<BlushStyleId>[] = [
   { id: 'swirl', label: 'Má Xoắn Hồng', gender: 'unisex', previewColor: '#f472b6' },
   { id: 'rosy', label: 'Má Phớt Hồng', gender: 'unisex', previewColor: '#fda4af' },
   { id: 'freckles', label: 'Má Hồng Tàn Nhang', gender: 'unisex', previewColor: '#fb7185' },
+  { id: 'whiskers', label: 'Má Râu Naruto', gender: 'unisex', previewColor: '#f472b6' },
   { id: 'none', label: 'Không Má Hồng', gender: 'unisex', previewColor: '#e4e4e7' },
 ];
 
@@ -108,6 +114,8 @@ export const EXPRESSION_PRESETS: ExpressionPreset[] = [
   { id: 'cool', label: 'Chill Ngầu', eyeStyle: 'sleepy-chill', mouthStyle: 'smirk-cool', browStyle: 'soft', blushStyle: 'none' },
   { id: 'lovestruck', label: 'Mê Tít', eyeStyle: 'heart-eyes', mouthStyle: 'big-grin', browStyle: 'soft', blushStyle: 'rosy' },
   { id: 'shocked', label: 'Ngơ Ngác', eyeStyle: 'dizzy-spiral', mouthStyle: 'o-surprised', browStyle: 'worried', blushStyle: 'swirl' },
+  { id: 'anime-boy', label: 'Anime Cute (Naruto)', eyeStyle: 'anime-round', mouthStyle: 'pout-caret', browStyle: 'soft', blushStyle: 'whiskers' },
+  { id: 'anime-hype', label: 'Anime Hăng Hái', eyeStyle: 'anime-round', mouthStyle: 'anime-grin', browStyle: 'arched', blushStyle: 'whiskers' },
 ];
 
 export const TOP_ITEMS: WardrobeItem<TopStyleId>[] = [
@@ -120,6 +128,7 @@ export const TOP_ITEMS: WardrobeItem<TopStyleId>[] = [
   { id: 'varsity-tee', label: 'Áo Phông Thể Thao', gender: 'male', previewColor: '#1e293b', accentColor: '#f4efe9' },
   { id: 'oversized-hoodie', label: 'Hoodie Phối Màu', gender: 'unisex', previewColor: '#4ade80', accentColor: '#191a20' },
   { id: 'sailor-top', label: 'Áo Thủy Thủ', gender: 'unisex', previewColor: '#f4efe9', accentColor: '#1d4ed8' },
+  { id: 'naruto-jacket', label: 'Áo Khoác Ninja', gender: 'male', previewColor: '#ea6624', accentColor: '#1a1b20' },
 ];
 
 export const BOTTOM_ITEMS: WardrobeItem<BottomStyleId>[] = [
@@ -129,6 +138,7 @@ export const BOTTOM_ITEMS: WardrobeItem<BottomStyleId>[] = [
   { id: 'thigh-highs', label: 'Tất Đùi Cao Đen', gender: 'female', previewColor: '#1b1d24' },
   { id: 'denim-shorts', label: 'Short Jean Năng Động', gender: 'unisex', previewColor: '#2563eb' },
   { id: 'cargo-shorts', label: 'Short Túi Hộp Nam', gender: 'male', previewColor: '#3f3f46' },
+  { id: 'naruto-pants', label: 'Quần Dài Ninja', gender: 'male', previewColor: '#1b1c22' },
   { id: 'plain-hem', label: 'Viền Gọn Cơ Bản', gender: 'unisex', previewColor: '#35241f' },
   { id: 'none', label: 'Không Phối Thêm', gender: 'unisex', previewColor: '#e4e4e7' },
 ];
@@ -141,6 +151,7 @@ export const SHOE_ITEMS: WardrobeItem<ShoeStyleId>[] = [
   { id: 'alien-slippers', label: 'Dép Bông Alien', gender: 'unisex', previewColor: '#8ec81f', accentColor: '#e67e8b' },
   { id: 'wiigirl-boots', label: 'Bốt Đen Đế Đỏ', gender: 'female', previewColor: '#191a20', accentColor: '#d92638' },
   { id: 'miku-boots', label: 'Bốt Đen Đế Xanh', gender: 'female', previewColor: '#191a20', accentColor: '#4cd6e3' },
+  { id: 'shinobi-boots', label: 'Giày Bốt Ninja', gender: 'unisex', previewColor: '#17181d', accentColor: '#3f3f46' },
 ];
 
 export const ACCESSORY_ITEMS: WardrobeItem<AccessoryId>[] = [
@@ -153,6 +164,7 @@ export const ACCESSORY_ITEMS: WardrobeItem<AccessoryId>[] = [
   { id: 'square-glasses', label: 'Kính Gọng Vuông', gender: 'unisex', previewColor: '#18181b' },
   { id: 'cat-ears', label: 'Bờm Tai Mèo', gender: 'unisex', previewColor: '#191a20', accentColor: '#f472b6' },
   { id: 'mini-beret', label: 'Mũ Nồi Xinh', gender: 'unisex', previewColor: '#e62e1e' },
+  { id: 'shinobi-headband', label: 'Băng Trán Ninja', gender: 'unisex', previewColor: '#1b1c22', accentColor: '#cbd5e1' },
 ];
 
 export const HANDHELD_ITEMS: WardrobeItem<HandheldId>[] = [
@@ -416,6 +428,36 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
       shoeColor: '#191a20',
       sockColor: '#1b1d24',
       accessories: ['miku-headset'],
+      handheld: 'none',
+      pose: 'idle',
+    },
+  },
+  {
+    id: 'naruto-boy',
+    name: 'Naruto Chibi',
+    subtitle: 'Anime Boy · Tóc Gai Vàng & Đồ Ninja',
+    gender: 'male',
+    swatchColors: ['#f6dc46', '#ea6624', '#1a1b20'],
+    config: {
+      id: 'naruto-boy',
+      name: 'Naruto Chibi',
+      skinColor: '#f5dec9',
+      hairStyle: 'anime-spiky',
+      hairColor: '#f6dc46',
+      hairInnerColor: '#c49a24',
+      eyeStyle: 'anime-round',
+      mouthStyle: 'pout-caret',
+      browStyle: 'soft',
+      blushStyle: 'whiskers',
+      topStyle: 'naruto-jacket',
+      topColor: '#ea6624',
+      topAccentColor: '#1a1b20',
+      bottomStyle: 'naruto-pants',
+      bottomColor: '#1b1c22',
+      shoeStyle: 'shinobi-boots',
+      shoeColor: '#17181d',
+      sockColor: '#17181d',
+      accessories: ['shinobi-headband'],
       handheld: 'none',
       pose: 'idle',
     },
