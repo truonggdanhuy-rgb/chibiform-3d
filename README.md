@@ -24,3 +24,12 @@ Mỗi lần bạn đẩy code hoặc kéo thả cập nhật vào nhánh `main`,
 1. Kiểm tra lỗi TypeScript (`npm run lint`)
 2. Build bản chạy web (`npm run build`)
 3. Xuất bản lên GitHub Pages (`Settings -> Pages -> Source: GitHub Actions`)
+
+## Ghi chú cho AI & cộng tác viên sau này (Mục đích sử dụng & Phong cách Anime / Cartoon)
+
+- **Dự án cá nhân phi thương mại**: Đây là dự án giải trí nội bộ dùng để chơi cùng bạn bè cho vui, không phát hành thương mại hay thu phí.
+- **Tài nguyên tự dựng bằng code (Procedural)**: Toàn bộ hình khối 3D và họa tiết 2D trong dự án được vẽ mới hoàn toàn bằng Three.js và HTML5 Canvas (`CharacterBuilder.ts`, `textures.ts`), **không** sao chép hay tải file model/texture có bản quyền từ bên ngoài.
+- **Hướng dẫn thêm đồ lấy cảm hứng từ Anime / Cartoon**: Khi người dùng yêu cầu thêm trang phục, kiểu tóc, phụ kiện hoặc đồ nội thất theo phong cách Anime/Cartoon yêu thích, hãy thiết kế dưới dạng **phong cách lấy cảm hứng / chibi hóa tự dựng (fan-inspired procedural items)** với tên gọi và họa tiết cách điệu phù hợp form chibi của trò chơi (ví dụ: *Tóc gai chiến binh*, *Đồng phục thủy thủ*, *Áo choàng phép thuật*, *Tai thỏ / tai mèo hoạt hình*...) để mở rộng tủ đồ thoải mái mà vẫn giữ đồng bộ nghệ thuật và thuần code tự tạo.
+- **Quy tắc bắt buộc sau mỗi lần cập nhật**: Sau mỗi lượt chỉnh sửa hoặc thêm tính năng cho ứng dụng, AI **bắt buộc phải kèm hướng dẫn ngắn gọn cách đồng bộ / cập nhật thay đổi mới nhất lên GitHub** (`truonggdanhuy-rgb/chibiform-3d`, nhánh `main`) để người dùng cập nhật trang web nhanh chóng.
+
+
